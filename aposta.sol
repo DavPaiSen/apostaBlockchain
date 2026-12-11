@@ -32,28 +32,29 @@ contract Aposta {
     function pagarCollateral(uint pagarQuem) public payable{
         require (!apostaFinalizada, "Nao tem como pagar o collateral depois da finalizacao da aposta");
         require (pagarQuem == 1 || pagarQuem == 2, "A aposta so tem o jogador 1 e o jogador 2!");
-        require (msg.value == valorCOllateral, "Valor errado de collateral");
+        require (msg.value == valorCollateral, "Valor errado de collateral");
 
         if (pagarQuem == 1) {
             require (!jogadorUm.collateralNoContrato, "O collateral desse jogador ja foi pago!");
             jogadorUm.collateralNoContrato = true;
-        } else {
+        } else { //considerando que quem pagar o collateral eh o jogador dois
             require (!jogadorDois.collateralNoContrato, "O collateral desse jogador ja foi pago!");
             jogadorDois.collateralNoContrato = true;
+            jogadorDois.endereco = msg.sender;
         }
     }
 
     function sacarCollateral () public {
         require(msg.sender == jogadorUm.endereco || msg.sender == jogadorDois.endereco, "Somente jogadores podem sacar o collateral!");
         require(apostaFinalizada, "A aposta precisa estar finalizada para sacar esse valor!");
-        if (msg.sender == jogadorDois.endereco) {
+        if (msg.sender == jogadorUm.endereco) {
             require (jogadorUm.collateralNoContrato, "Voce ja sacou o collateral!");
             jogadorUm.collateralNoContrato = false;        //TODO: verificar se essa nao e uma das falhas de seguranca que foram mencionadas em sala!!!
-            msg.sender.transfer(valorCollateral);
+            payable(msg.sender).transfer(valorCollateral); //deprecated mas nos slides tambem ta assim
         } else {
             require (jogadorDois.collateralNoContrato, "Voce ja sacou o collateral!");
             jogadorDois.collateralNoContrato = false;
-            msg.sender.transfer(valorCollateral);
+            payable(msg.sender).transfer(valorCollateral);
         }
     }
 }

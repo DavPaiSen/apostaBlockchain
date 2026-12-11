@@ -57,4 +57,15 @@ contract Aposta {
             payable(msg.sender).transfer(valorCollateral);
         }
     }
+
+    function apostaPronta() public view returns (bool){ //view pois nao muda variavel nenhuma, talvez isso seja um desperdicio de gas
+        return jogadorUm.collateralNoContrato && jogadorDois.collateralNoContrato && !apostaFinalizada;
+    }
+
+    function realizaSorteio() public {
+        require (apostaPronta(), "A aposta nao esta pronta para essa acao!");
+        //gerar numero aleatorio o suficiente
+        //pagar quem ganhou (subtraido do collateral!!!)
+        //talvez implementar devolver o collateral pra quem nao ganhou???
+    }
 }

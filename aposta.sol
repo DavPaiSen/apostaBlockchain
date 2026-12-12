@@ -3,7 +3,6 @@ pragma solidity >=0.4.16 <0.10.0;
 
 //TODO:
 //quando o ganhador sacar o dinheiro, atualizar o valor de collateralNoContrato!!!!! se nao da pra roubar o collateral do amiguinho
-//precisa de algum mecanismo para reverter a aposta: jogador um desistiu da aposta antes de entrar um jogador dois
 
 contract Aposta {
     struct jogador { 
@@ -30,7 +29,7 @@ contract Aposta {
     }
 
     function pagarCollateral(uint pagarQuem) public payable{
-        require (!apostaFinalizada, "Nao tem como pagar o collateral depois da finalizacao da aposta"); //nao sei o motivo de alguem fazer isso mas ta previsto 
+        require (!apostaFinalizada, "Nao tem como pagar o collateral depois da finalizacao da aposta"); //impedir que o jogador 2 entre no contrato depois que o jogador 1 cancelou a aposta
         require (pagarQuem == 1 || pagarQuem == 2, "A aposta so tem dois jogadores!!");
         require (msg.value == valorCollateral, "Valor errado de collateral");
 
@@ -69,5 +68,15 @@ contract Aposta {
         //gerar numero aleatorio o suficiente
         //pagar quem ganhou (subtraido do collateral!!!)
         //talvez implementar devolver o collateral pra quem nao ganhou???
+    }
+
+    //se o jogador 1 desistir da aposta antes do jogador 2 entrar, ele consegue pegar o seu collateral de volta
+    //isso impede que o collateral fique preso eternamente no contrato caso ninguem queira jogar com o jogador 1
+    function cancelaAposta() public {
+        require (msg.sender == jogadorUm.endereco, "Somente o criador pode cancelar a aposta");
+        require (jogadorDois.endereco == address(0), "Nao e possivel cancelar a aposta uma vez que exista outro jogador");
+        require (!apostaFinalizada, "Nao e possivel cancelar a aposta depois que ela for finalizada");
+
+        apostaFinalizada = true; //agora o jogador um pode sacar o collateral (se ja pagou) e impede que o jogador dois entre na aposta depois de cancelada
     }
 }

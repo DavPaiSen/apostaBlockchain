@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0
-//precisa de license???????? da waring sem
 pragma solidity >=0.4.16 <0.10.0;
 
-//implementei com dois jogadores (foi o que eu entendi)
-//com collateral
+//TODO:
+//quando o ganhador sacar o dinheiro, atualizar o valor de collateralNoContrato!!!!! se nao da pra roubar o collateral do amiguinho
+//precisa de algum mecanismo para reverter a aposta: jogador um desistiu da aposta antes de entrar um jogador dois
 
 contract Aposta {
-    struct jogador {
+    struct jogador { 
         address endereco;
-        bool collateralNoContrato;
+        bool collateralNoContrato; //eh verdadeiro depois de pagar o collateral (necessario para fazer a aposta) e antes de sacar ele apos finalizar a aposta
     }
 
-    uint valor;
-    uint valorCollateral;
+    uint valor; //valor apostado
+    uint valorCollateral; //valor do collateral, definido no construtor do contrato em forma de porcentagem do valor apostado
     jogador jogadorUm;
     jogador jogadorDois;
     bool apostaFinalizada;
@@ -24,14 +24,14 @@ contract Aposta {
         jogadorUm.collateralNoContrato = false;
         jogadorUm.endereco = msg.sender;
         jogadorDois.collateralNoContrato = false;
-        jogadorDois.endereco = address(0);
+        jogadorDois.endereco = address(0); //como nao existe endereco nulo (NULL), colocar o endereco 0 serve para identificar que ainda ninguem ocupou jogadorDois
         apostaFinalizada = false;
 
     }
 
     function pagarCollateral(uint pagarQuem) public payable{
-        require (!apostaFinalizada, "Nao tem como pagar o collateral depois da finalizacao da aposta");
-        require (pagarQuem == 1 || pagarQuem == 2, "A aposta so tem o jogador 1 e o jogador 2!");
+        require (!apostaFinalizada, "Nao tem como pagar o collateral depois da finalizacao da aposta"); //nao sei o motivo de alguem fazer isso mas ta previsto 
+        require (pagarQuem == 1 || pagarQuem == 2, "A aposta so tem dois jogadores!!");
         require (msg.value == valorCollateral, "Valor errado de collateral");
 
         if (pagarQuem == 1) {
@@ -44,12 +44,14 @@ contract Aposta {
         }
     }
 
+
+    //seguro contra ataques de reentrancia, verifica (require), muda a flag (collateralNoContrato = false) depois faz o que tem que fazer (paga)
     function sacarCollateral () public {
         require(msg.sender == jogadorUm.endereco || msg.sender == jogadorDois.endereco, "Somente jogadores podem sacar o collateral!");
         require(apostaFinalizada, "A aposta precisa estar finalizada para sacar esse valor!");
         if (msg.sender == jogadorUm.endereco) {
             require (jogadorUm.collateralNoContrato, "Voce ja sacou o collateral!");
-            jogadorUm.collateralNoContrato = false;        //TODO: verificar se essa nao e uma das falhas de seguranca que foram mencionadas em sala!!!
+            jogadorUm.collateralNoContrato = false;
             payable(msg.sender).transfer(valorCollateral); //deprecated mas nos slides tambem ta assim
         } else {
             require (jogadorDois.collateralNoContrato, "Voce ja sacou o collateral!");

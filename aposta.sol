@@ -112,9 +112,11 @@ contract Aposta {
 
         if(msg.sender == jogadorUm.endereco){
             require(jogadorUm.collateralNoContrato, "Jogador 1 tem que pagar o collateral!");
+            require (jogadorUm.commit == bytes32(0), "O jogador 1 ja fez o commit"); //nao sobreescrever o commit
             jogadorUm.commit = commit;
         } else if (msg.sender == jogadorDois.endereco) {
             require(jogadorDois.collateralNoContrato, "jogador 2 tem que pagar o collateral!");
+            require (jogadorDois.commit == bytes32(0), "O jogador 2 ja fez o commit"); //nao sobreescrever o commit
             jogadorDois.commit = commit;
         } else {
             revert("Somente jogadores 1 e 2...");

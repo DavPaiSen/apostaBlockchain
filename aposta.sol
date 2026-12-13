@@ -3,11 +3,13 @@ pragma solidity >=0.4.16 <0.10.0;
 
 //TODO:
 //quando o ganhador sacar o dinheiro, atualizar o valor de collateralNoContrato!!!!! se nao da pra roubar o collateral do amiguinho
-
-
-// teste git 
+ 
 contract Aposta {
     struct jogador { 
+        bytes32 commit;
+        uint segredo;
+        bool reveal;
+        uint saldo; // pode sacar
         address endereco;
         bool collateralNoContrato; //eh verdadeiro depois de pagar o collateral (necessario para fazer a aposta) e antes de sacar ele apos finalizar a aposta
     }
@@ -17,6 +19,7 @@ contract Aposta {
     jogador jogadorUm;
     jogador jogadorDois;
     bool apostaFinalizada;
+    uint prazo; // limite de tempo p revelar
 
     constructor (uint quantia, uint porcentagem) {
         require (porcentagem > 0 && porcentagem <= 100, "A porcentagem precisa ser um numero entre 0 e 100!");
@@ -65,11 +68,99 @@ contract Aposta {
         return jogadorUm.collateralNoContrato && jogadorDois.collateralNoContrato && !apostaFinalizada;
     }
 
+    function depositoAposta() public payable {
+        require(!apostaFinalizada, "Aposta ja acabou!");
+        require(msg.value == valor, "valor de aposta incorreto!");
+        require(jogadorUm.collateralNoContrato && jogadorDois.collateralNoContrato,
+            "Os dois jogadores precisam de ter pago o collateral!"
+            );
+
+        if(msg.sender == jogadorUm.endereco){
+            require(jogadorUm.saldo == 0, "Ja depositou!");
+            jogadorUm.saldo += msg.value;
+        } else if (msg.sender == jogadorDois.endereco) {
+            require(jogadorDois.saldo == 0, "Ja depositou!");
+            jogadorDois.saldo += msg.value;
+        } else
+            revert("Somente jogadores 1 e 2...");
+    }
+
+    function sacarSaldo() public {
+        require(apostaFinalizada, "Aposta nao acabou!");
+
+        uint saque;
+        if(msg.sender == jogadorUm.endereco){
+            saque = jogadorUm.saldo;
+            jogadorUm.saldo = 0;
+        } else if(msg.sender == jogadorDois.endereco) {
+            saque = jogadorDois.saldo;
+            jogadorDois.saldo = 0;
+        } else {
+            revert("Somente jogadores 1 e 2...");
+        }
+
+        require(saque > 0, "Sem nada pra sacar..");
+        payable(msg.sender).transfer(saque);
+    }
+
+    function fazCommit(bytes32 commit) public {
+        require(!apostaFinalizada, "Aposta ja acabou!");
+        require(commit != bytes32(0), "Commit invalido!");
+        require(jogadorUm.saldo == valor && jogadorDois.saldo == valor, 
+            "Tem que depositar!");
+
+
+        if(msg.sender == jogadorUm.endereco){
+            require(jogadorUm.collateralNoContrato, "Jogador 1 tem que pagar o collateral!");
+            jogadorUm.commit = commit;
+        } else if (msg.sender == jogadorDois.endereco) {
+            require(jogadorDois.collateralNoContrato, "jogador 2 tem que pagar o collateral!");
+            jogadorDois.commit = commit;
+        } else {
+            revert("Somente jogadores 1 e 2...");
+        }
+
+       if(jogadorUm.commit != bytes32(0) && jogadorDois.commit != bytes32(0))
+        prazo = block.timestamp + 1 hours;
+    }
+
+    function revela(uint segredo) public {
+        require(jogadorDois.endereco != address(0), "Jogador 2 tem que entrar!");
+        require(!apostaFinalizada && block.timestamp <= prazo, "Ta fora de prazo!");
+        require(jogadorUm.commit != bytes32(0) && jogadorDois.commit != bytes32(0), "Os dois tem que fazer o commit!");
+
+        jogador storage j = jogadorUm;
+        if(msg.sender == jogadorDois.endereco) j = jogadorDois;
+        require(msg.sender == j.endereco && !j.reveal, "Nao deve revelar!");
+        require(keccak256(abi.encodePacked(segredo, msg.sender)) == j.commit, "O segredo ta errado!");
+
+        j.segredo = segredo;
+        j.reveal = true;
+        if(jogadorUm.reveal && jogadorDois.reveal)
+            realizaSorteio();
+    }
+
     function realizaSorteio() public {
         require (apostaPronta(), "A aposta nao esta pronta para essa acao!");
-        //gerar numero aleatorio o suficiente
-        //pagar quem ganhou (subtraido do collateral!!!)
-        //talvez implementar devolver o collateral pra quem nao ganhou???
+        require(jogadorUm.reveal && jogadorDois.reveal, "Ambos tem que revelar!");
+
+        apostaFinalizada = true;
+
+        uint r = uint(keccak256(abi.encodePacked(jogadorUm.segredo, jogadorDois.segredo)));
+        
+        if(r % 2 == 0){ // paga quem perdeu
+            jogadorUm.saldo += valor;
+            if(jogadorDois.saldo >= valor)
+                jogadorDois.saldo -= valor;
+            else // se ficar negativo vai dar erro
+                jogadorDois.saldo = 0;
+        } else {
+            jogadorDois.saldo += valor;
+            if(jogadorUm.saldo >= valor)
+                jogadorUm.saldo -= valor;
+            else
+                jogadorUm.saldo = 0;
+        }   
     }
 
     //se o jogador 1 desistir da aposta antes do jogador 2 entrar, ele consegue pegar o seu collateral de volta

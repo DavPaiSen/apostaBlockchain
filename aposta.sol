@@ -4,6 +4,8 @@ pragma solidity >=0.4.16 <0.10.0;
 //TODO:
 //quando o ganhador sacar o dinheiro, atualizar o valor de collateralNoContrato!!!!! se nao da pra roubar o collateral do amiguinho
 
+
+// teste git 
 contract Aposta {
     struct jogador { 
         address endereco;
